@@ -1,8 +1,8 @@
 local Basalt = loadstring(game:HttpGet("https://raw.githubusercontent.com/tintedslug/Basalt/main/UI/Basalt.luau"))()
 
 local Window = Basalt:CreateWindow({
-	Name = "Brite Hub",
-	Icon = "sparkles",
+	Name = "Basalt",
+	Icon = "layers",
 	Theme = "Obsidian Black",
 	ToggleKey = Enum.KeyCode.RightControl,
 })
