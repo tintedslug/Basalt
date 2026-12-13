@@ -10,7 +10,7 @@ Basalt is a single-file, zero-gradient monochrome UI library for Roblox Luau fea
 
 - **Zero-Gradient Monochrome Design:** Clean 8px spatial grid, 1px hairline borders, symmetric 10px rounded corners, and 4 built-in live-reskinning themes (`Obsidian Black`, `Slate Gray`, `Graphite`, `Ash`).
 - **Built-in `Home` & `Settings` Tabs:** Live server stats (`Players`, `Maximum Players`, `Latency`, `Server Region`, `Runtime`), executor badge, live `Friends` status, rebindable UI toggle keybind, theme switcher, and clean `Unload / Close UI` teardown.
-- **User-Defined Tabs & Sections:** Add any number of 1-column or 2-column tabs with Toggles, Particle Sliders (drag + double-click inline entry), Keybind Pickers, Single/Multi Dropdowns, Text Inputs, Buttons, Flat Color Pickers, Labels, Paragraphs, and Dividers.
+- **User-Defined Tabs & Sections:** Add any number of 1-column or 2-column tabs with Toggles, Particle Sliders (drag + double-click inline entry), Number Inputs (direct numeric entry with `-`/`+` steppers), Keybind Pickers, Single/Multi Dropdowns, Text Inputs, Buttons, Flat Color Pickers, Labels, Paragraphs, and Dividers.
 - **Smooth Motion:** Symmetric shrink-to-vanish close and appear-then-enlarge reopen, collapsible sidebar rail, and toast notifications.
 
 ---
@@ -109,6 +109,7 @@ See [`demo.luau`](./demo.luau) for a complete showcase of every control.
 - `Section:CreateKeybind({ Name, Description?, Default?, AllowMouse?, Flag?, Callback? })`
 - `Section:CreateDropdown({ Name, Options, Default?, Multi?, Flag?, Callback? })`
 - `Section:CreateInput({ Name, Placeholder?, Default?, Flag?, Callback? })`
+- `Section:CreateNumberInput({ Name, Description?, Min?, Max?, Step?, Default?, Suffix?, Placeholder?, Flag?, Callback? })`
 - `Section:CreateButton({ Name, Description?, Icon?, Callback? })`
 - `Section:CreateColorPicker({ Name, Default?, Flag?, Callback? })`
 - `Section:CreateDivider()`

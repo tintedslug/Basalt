@@ -2268,6 +2268,262 @@ function Basalt:CreateWindow(config: {
 			})
 		end
 
+		function Section:CreateNumberInput(opts: {
+			Name: string,
+			Description: string?,
+			Min: number?,
+			Max: number?,
+			Step: number?,
+			Default: number?,
+			Suffix: string?,
+			Placeholder: string?,
+			Flag: string?,
+			Callback: ((number) -> ())?,
+		})
+			local minVal = opts.Min
+			local maxVal = opts.Max
+			local step = opts.Step or 1
+			local suffix = opts.Suffix or ""
+
+			local function normalizeNumber(raw: number): number
+				local v = raw
+				if minVal ~= nil and maxVal ~= nil then
+					v = quantize(v, minVal, maxVal, step)
+				else
+					if minVal ~= nil and v < minVal then
+						v = minVal
+					end
+					if maxVal ~= nil and v > maxVal then
+						v = maxVal
+					end
+					if step and step > 0 then
+						local anchor = minVal or 0
+						v = anchor + math.floor(((v - anchor) / step) + 0.5) * step
+						if minVal ~= nil and v < minVal then
+							v = minVal
+						end
+						if maxVal ~= nil and v > maxVal then
+							v = maxVal
+						end
+					end
+					v = math.floor(v * 10000 + 0.5) / 10000
+				end
+				if v == 0 then
+					v = 0
+				end
+				return v
+			end
+
+			local initial = if opts.Default ~= nil then opts.Default else (minVal or 0)
+			local currentVal = normalizeNumber(initial)
+			local rowHeight = if opts.Description then 46 else 36
+
+			local row = create("Frame", {
+				Name = "NumberInput_" .. opts.Name:gsub("%s+", ""),
+				LayoutOrder = nextOrder(),
+				Size = UDim2.new(1, 0, 0, rowHeight),
+				AutomaticSize = if opts.Description then Enum.AutomaticSize.Y else Enum.AutomaticSize.None,
+				BackgroundColor3 = THEME.Tile,
+				ClipsDescendants = true,
+				Parent = card,
+			})
+			addCorner(row, RADIUS.Control)
+			local rowStroke = addStroke(row, THEME.Border, 1)
+			addPadding(row, 8, 10, 8, 10)
+			if opts.Description then
+				create("UISizeConstraint", {
+					MinSize = Vector2.new(0, rowHeight),
+					Parent = row,
+				})
+			end
+
+			create("TextLabel", {
+				Name = "Title",
+				Position = UDim2.fromOffset(0, if opts.Description then 0 else 2),
+				Size = UDim2.new(1, -118, 0, 16),
+				BackgroundTransparency = 1,
+				FontFace = FONTS.Medium,
+				Text = opts.Name,
+				TextColor3 = THEME.TextPrimary,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Parent = row,
+			})
+
+			if opts.Description then
+				create("TextLabel", {
+					Name = "Description",
+					Position = UDim2.fromOffset(0, 17),
+					Size = UDim2.new(1, -118, 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					FontFace = FONTS.Regular,
+					Text = opts.Description,
+					TextColor3 = THEME.TextMuted,
+					TextSize = 11,
+					TextWrapped = true,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					Parent = row,
+				})
+			end
+
+			local stepper = create("Frame", {
+				Name = "Stepper",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(108, 24),
+				BackgroundColor3 = THEME.Canvas,
+				ClipsDescendants = true,
+				Parent = row,
+			})
+			addCorner(stepper, RADIUS.Badge)
+			local stepperStroke = addStroke(stepper, THEME.Border, 1)
+
+			local decBtn = create("TextButton", {
+				Name = "Decrement",
+				Position = UDim2.fromOffset(0, 0),
+				Size = UDim2.new(0, 22, 1, 0),
+				BackgroundColor3 = THEME.Canvas,
+				BackgroundTransparency = 0,
+				FontFace = FONTS.SemiBold,
+				Text = "-",
+				TextColor3 = THEME.TextSecondary,
+				TextSize = 13,
+				AutoButtonColor = false,
+				Parent = stepper,
+			})
+
+			create("Frame", {
+				Name = "LeftDivider",
+				Position = UDim2.fromOffset(22, 3),
+				Size = UDim2.new(0, 1, 1, -6),
+				BackgroundColor3 = THEME.Border,
+				BorderSizePixel = 0,
+				Parent = stepper,
+			})
+
+			local textBox = create("TextBox", {
+				Name = "NumberBox",
+				Position = UDim2.fromOffset(23, 0),
+				Size = UDim2.new(1, -46, 1, 0),
+				BackgroundTransparency = 1,
+				FontFace = FONTS.SemiBold,
+				Text = formatNumber(currentVal, step) .. suffix,
+				PlaceholderText = opts.Placeholder or "0",
+				PlaceholderColor3 = THEME.TextMuted,
+				TextColor3 = THEME.TextPrimary,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ClearTextOnFocus = false,
+				Parent = stepper,
+			})
+
+			create("Frame", {
+				Name = "RightDivider",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -22, 0, 3),
+				Size = UDim2.new(0, 1, 1, -6),
+				BackgroundColor3 = THEME.Border,
+				BorderSizePixel = 0,
+				Parent = stepper,
+			})
+
+			local incBtn = create("TextButton", {
+				Name = "Increment",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.new(0, 22, 1, 0),
+				BackgroundColor3 = THEME.Canvas,
+				BackgroundTransparency = 0,
+				FontFace = FONTS.SemiBold,
+				Text = "+",
+				TextColor3 = THEME.TextSecondary,
+				TextSize = 13,
+				AutoButtonColor = false,
+				Parent = stepper,
+			})
+
+			local function formatDisplay(): string
+				return formatNumber(currentVal, step) .. suffix
+			end
+
+			local function setValue(nextVal: number, suppressCallback: boolean?)
+				local parsed = tonumber(nextVal)
+				if not parsed or parsed ~= parsed or parsed == math.huge or parsed == -math.huge then
+					textBox.Text = formatDisplay()
+					return
+				end
+				local normalized = normalizeNumber(parsed)
+				local changed = normalized ~= currentVal
+				currentVal = normalized
+				textBox.Text = formatDisplay()
+				if changed and not suppressCallback and opts.Callback then
+					opts.Callback(currentVal)
+				end
+			end
+
+			track(decBtn.MouseEnter:Connect(function()
+				tweenProp(decBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Hover, TextColor3 = THEME.TextPrimary })
+			end))
+			track(decBtn.MouseLeave:Connect(function()
+				tweenProp(decBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Canvas, TextColor3 = THEME.TextSecondary })
+			end))
+			track(decBtn.MouseButton1Click:Connect(function()
+				setValue(currentVal - step)
+			end))
+
+			track(incBtn.MouseEnter:Connect(function()
+				tweenProp(incBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Hover, TextColor3 = THEME.TextPrimary })
+			end))
+			track(incBtn.MouseLeave:Connect(function()
+				tweenProp(incBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Canvas, TextColor3 = THEME.TextSecondary })
+			end))
+			track(incBtn.MouseButton1Click:Connect(function()
+				setValue(currentVal + step)
+			end))
+
+			track(textBox.Focused:Connect(function()
+				textBox.Text = formatNumber(currentVal, step)
+				tweenProp(stepperStroke, TWEEN.Fast, { Color = THEME.SliderEdge })
+			end))
+
+			track(textBox.FocusLost:Connect(function()
+				tweenProp(stepperStroke, TWEEN.Fast, { Color = THEME.Border })
+				local rawText = textBox.Text:gsub("%s+", "")
+				if #suffix > 0 then
+					local cleanSuffix = suffix:gsub("%s+", "")
+					if #cleanSuffix > 0 and rawText:sub(-#cleanSuffix) == cleanSuffix then
+						rawText = rawText:sub(1, -#cleanSuffix - 1)
+					end
+				end
+				local parsed = tonumber(rawText)
+				if parsed then
+					setValue(parsed)
+				else
+					textBox.Text = formatDisplay()
+				end
+			end))
+
+			track(row.MouseEnter:Connect(function()
+				tweenProp(rowStroke, TWEEN.Fast, { Color = THEME.BorderHover })
+			end))
+			track(row.MouseLeave:Connect(function()
+				tweenProp(rowStroke, TWEEN.Fast, { Color = THEME.Border })
+			end))
+
+			return registerControl(opts.Flag, {
+				Type = "NumberInput",
+				Root = row,
+				TextBox = textBox,
+				Get = function()
+					return currentVal
+				end,
+				Set = setValue,
+			})
+		end
+
 		function Section:CreateButton(opts: {
 			Name: string,
 			Description: string?,

@@ -108,6 +108,17 @@ Tuning:CreateSlider({
 	Flag = "PrecisionFactor",
 })
 
+Tuning:CreateNumberInput({
+	Name = "Offset Value",
+	Description = "Type a number or step with - / +",
+	Min = -250,
+	Max = 250,
+	Step = 1,
+	Default = 0,
+	Suffix = " ms",
+	Flag = "OffsetValue",
+})
+
 Tuning:CreateInput({
 	Name = "Filter / Query",
 	Placeholder = "Double-click sliders above or type here...",
