@@ -2340,7 +2340,7 @@ function Basalt:CreateWindow(config: {
 			create("TextLabel", {
 				Name = "Title",
 				Position = UDim2.fromOffset(0, if opts.Description then 0 else 2),
-				Size = UDim2.new(1, -118, 0, 16),
+				Size = UDim2.new(1, -84, 0, 16),
 				BackgroundTransparency = 1,
 				FontFace = FONTS.Medium,
 				Text = opts.Name,
@@ -2355,7 +2355,7 @@ function Basalt:CreateWindow(config: {
 				create("TextLabel", {
 					Name = "Description",
 					Position = UDim2.fromOffset(0, 17),
-					Size = UDim2.new(1, -118, 0, 0),
+					Size = UDim2.new(1, -84, 0, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
 					FontFace = FONTS.Regular,
@@ -2369,45 +2369,22 @@ function Basalt:CreateWindow(config: {
 				})
 			end
 
-			local stepper = create("Frame", {
-				Name = "Stepper",
+			local pill = create("Frame", {
+				Name = "NumberPill",
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(108, 24),
+				Size = UDim2.fromOffset(72, 24),
 				BackgroundColor3 = THEME.Canvas,
 				ClipsDescendants = true,
 				Parent = row,
 			})
-			addCorner(stepper, RADIUS.Badge)
-			local stepperStroke = addStroke(stepper, THEME.Border, 1)
-
-			local decBtn = create("TextButton", {
-				Name = "Decrement",
-				Position = UDim2.fromOffset(0, 0),
-				Size = UDim2.new(0, 22, 1, 0),
-				BackgroundColor3 = THEME.Canvas,
-				BackgroundTransparency = 0,
-				FontFace = FONTS.SemiBold,
-				Text = "-",
-				TextColor3 = THEME.TextSecondary,
-				TextSize = 13,
-				AutoButtonColor = false,
-				Parent = stepper,
-			})
-
-			create("Frame", {
-				Name = "LeftDivider",
-				Position = UDim2.fromOffset(22, 3),
-				Size = UDim2.new(0, 1, 1, -6),
-				BackgroundColor3 = THEME.Border,
-				BorderSizePixel = 0,
-				Parent = stepper,
-			})
+			addCorner(pill, RADIUS.Badge)
+			local pillStroke = addStroke(pill, THEME.Border, 1)
 
 			local textBox = create("TextBox", {
 				Name = "NumberBox",
-				Position = UDim2.fromOffset(23, 0),
-				Size = UDim2.new(1, -46, 1, 0),
+				Position = UDim2.fromOffset(4, 0),
+				Size = UDim2.new(1, -8, 1, 0),
 				BackgroundTransparency = 1,
 				FontFace = FONTS.SemiBold,
 				Text = formatNumber(currentVal, step) .. suffix,
@@ -2417,32 +2394,7 @@ function Basalt:CreateWindow(config: {
 				TextSize = 11,
 				TextXAlignment = Enum.TextXAlignment.Center,
 				ClearTextOnFocus = false,
-				Parent = stepper,
-			})
-
-			create("Frame", {
-				Name = "RightDivider",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -22, 0, 3),
-				Size = UDim2.new(0, 1, 1, -6),
-				BackgroundColor3 = THEME.Border,
-				BorderSizePixel = 0,
-				Parent = stepper,
-			})
-
-			local incBtn = create("TextButton", {
-				Name = "Increment",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				Size = UDim2.new(0, 22, 1, 0),
-				BackgroundColor3 = THEME.Canvas,
-				BackgroundTransparency = 0,
-				FontFace = FONTS.SemiBold,
-				Text = "+",
-				TextColor3 = THEME.TextSecondary,
-				TextSize = 13,
-				AutoButtonColor = false,
-				Parent = stepper,
+				Parent = pill,
 			})
 
 			local function formatDisplay(): string
@@ -2464,33 +2416,15 @@ function Basalt:CreateWindow(config: {
 				end
 			end
 
-			track(decBtn.MouseEnter:Connect(function()
-				tweenProp(decBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Hover, TextColor3 = THEME.TextPrimary })
-			end))
-			track(decBtn.MouseLeave:Connect(function()
-				tweenProp(decBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Canvas, TextColor3 = THEME.TextSecondary })
-			end))
-			track(decBtn.MouseButton1Click:Connect(function()
-				setValue(currentVal - step)
-			end))
-
-			track(incBtn.MouseEnter:Connect(function()
-				tweenProp(incBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Hover, TextColor3 = THEME.TextPrimary })
-			end))
-			track(incBtn.MouseLeave:Connect(function()
-				tweenProp(incBtn, TWEEN.Fast, { BackgroundColor3 = THEME.Canvas, TextColor3 = THEME.TextSecondary })
-			end))
-			track(incBtn.MouseButton1Click:Connect(function()
-				setValue(currentVal + step)
-			end))
-
 			track(textBox.Focused:Connect(function()
 				textBox.Text = formatNumber(currentVal, step)
-				tweenProp(stepperStroke, TWEEN.Fast, { Color = THEME.SliderEdge })
+				tweenProp(pillStroke, TWEEN.Fast, { Color = THEME.SliderEdge })
+				tweenProp(pill, TWEEN.Fast, { BackgroundColor3 = THEME.ActivePill })
 			end))
 
 			track(textBox.FocusLost:Connect(function()
-				tweenProp(stepperStroke, TWEEN.Fast, { Color = THEME.Border })
+				tweenProp(pillStroke, TWEEN.Fast, { Color = THEME.Border })
+				tweenProp(pill, TWEEN.Fast, { BackgroundColor3 = THEME.Canvas })
 				local rawText = textBox.Text:gsub("%s+", "")
 				if #suffix > 0 then
 					local cleanSuffix = suffix:gsub("%s+", "")
@@ -2516,6 +2450,7 @@ function Basalt:CreateWindow(config: {
 			return registerControl(opts.Flag, {
 				Type = "NumberInput",
 				Root = row,
+				Pill = pill,
 				TextBox = textBox,
 				Get = function()
 					return currentVal

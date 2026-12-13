@@ -110,7 +110,7 @@ Tuning:CreateSlider({
 
 Tuning:CreateNumberInput({
 	Name = "Offset Value",
-	Description = "Type a number or step with - / +",
+	Description = "Click pill to type a numeric value",
 	Min = -250,
 	Max = 250,
 	Step = 1,
