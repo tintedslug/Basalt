@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local LocalizationService = game:GetService("LocalizationService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 local GLOBAL_ENV = (type(getgenv) == "function" and getgenv()) or _G
@@ -332,6 +333,7 @@ function Basalt:CreateWindow(config: {
 	local Flags: { [string]: any } = {}
 	local TabRegistry: { [string]: any } = {}
 	local TabOrderCounter = 10
+	local notifyConfigChange: ((string?) -> ())? = nil
 
 	local function track(conn: RBXScriptConnection): RBXScriptConnection
 		table.insert(Connections, conn)
@@ -1471,6 +1473,9 @@ function Basalt:CreateWindow(config: {
 				if not suppressCallback and opts.Callback then
 					opts.Callback(value)
 				end
+				if not suppressCallback and opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
+				end
 			end
 
 			track(row.MouseButton1Click:Connect(function()
@@ -1643,6 +1648,9 @@ function Basalt:CreateWindow(config: {
 				tweenProp(fill, TWEEN.Fast, { Size = UDim2.new(alpha, 0, 1, 0) })
 				if not suppressCallback and opts.Callback then
 					opts.Callback(currentVal)
+				end
+				if not suppressCallback and opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
 				end
 			end
 
@@ -1864,6 +1872,9 @@ function Basalt:CreateWindow(config: {
 				if not suppressCallback and opts.Callback then
 					opts.Callback(currentKey)
 				end
+				if not suppressCallback and opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
+				end
 			end
 
 			local function startListening()
@@ -1940,9 +1951,13 @@ function Basalt:CreateWindow(config: {
 			Flag: string?,
 			Callback: ((any) -> ())?,
 		})
+			local currentOptions: { string } = {}
+			for _, o in ipairs(opts.Options or {}) do
+				table.insert(currentOptions, o)
+			end
 			local isMulti = opts.Multi == true
 			local isOpen = false
-			local selectedSingle: string = if not isMulti then (opts.Default or opts.Options[1] or "") else ""
+			local selectedSingle: string = if not isMulti then (opts.Default or currentOptions[1] or "") else ""
 			local selectedMulti: { [string]: boolean } = {}
 			if isMulti and type(opts.Default) == "table" then
 				for _, item in ipairs(opts.Default) do
@@ -1955,7 +1970,7 @@ function Basalt:CreateWindow(config: {
 					return selectedSingle
 				end
 				local chosen = {}
-				for _, opt in ipairs(opts.Options) do
+				for _, opt in ipairs(currentOptions) do
 					if selectedMulti[opt] then
 						table.insert(chosen, opt)
 					end
@@ -2031,7 +2046,7 @@ function Basalt:CreateWindow(config: {
 			chevron.AnchorPoint = Vector2.new(1, 0.5)
 			chevron.Position = UDim2.new(1, 0, 0.5, 0)
 
-			local listHeight = (#opts.Options * 28) + math.max(0, #opts.Options - 1) * 4 + 12
+			local listHeight = (#currentOptions * 28) + math.max(0, #currentOptions - 1) * 4 + 12
 			local listFrame = create("Frame", {
 				Name = "OptionsList",
 				LayoutOrder = 2,
@@ -2054,7 +2069,7 @@ function Basalt:CreateWindow(config: {
 
 			local function refreshVisuals()
 				summaryLabel.Text = getDisplaySummary()
-				for _, optName in ipairs(opts.Options) do
+				for _, optName in ipairs(currentOptions) do
 					local rowObj = optionRows[optName]
 					if rowObj then
 						local active = if isMulti then (selectedMulti[optName] == true) else (selectedSingle == optName)
@@ -2092,7 +2107,7 @@ function Basalt:CreateWindow(config: {
 				if not suppressCallback and opts.Callback then
 					if isMulti then
 						local copy = {}
-						for _, o in ipairs(opts.Options) do
+						for _, o in ipairs(currentOptions) do
 							if selectedMulti[o] then
 								table.insert(copy, o)
 							end
@@ -2102,46 +2117,64 @@ function Basalt:CreateWindow(config: {
 						opts.Callback(selectedSingle)
 					end
 				end
+				if not suppressCallback and opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
+				end
 			end
 
-			for idx, optName in ipairs(opts.Options) do
-				local itemBtn = create("TextButton", {
-					Name = "Opt_" .. optName,
-					LayoutOrder = idx,
-					Size = UDim2.new(1, 0, 0, 28),
-					BackgroundColor3 = THEME.Canvas,
-					Text = "",
-					AutoButtonColor = false,
-					Parent = listFrame,
-				})
-				addCorner(itemBtn, RADIUS.Badge)
-				addPadding(itemBtn, 0, 8, 0, 8)
+			local function rebuildOptionRows()
+				for _, child in ipairs(listFrame:GetChildren()) do
+					if child:IsA("TextButton") then
+						child:Destroy()
+					end
+				end
+				table.clear(optionRows)
+				listHeight = (#currentOptions * 28) + math.max(0, #currentOptions - 1) * 4 + 12
 
-				local lbl = create("TextLabel", {
-					Name = "Label",
-					Size = UDim2.new(1, -20, 1, 0),
-					BackgroundTransparency = 1,
-					FontFace = FONTS.Regular,
-					Text = optName,
-					TextColor3 = THEME.TextSecondary,
-					TextSize = 12,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					Parent = itemBtn,
-				})
+				for idx, optName in ipairs(currentOptions) do
+					local itemBtn = create("TextButton", {
+						Name = "Opt_" .. optName,
+						LayoutOrder = idx,
+						Size = UDim2.new(1, 0, 0, 28),
+						BackgroundColor3 = THEME.Canvas,
+						Text = "",
+						AutoButtonColor = false,
+						Parent = listFrame,
+					})
+					addCorner(itemBtn, RADIUS.Badge)
+					addPadding(itemBtn, 0, 8, 0, 8)
 
-				local checkIcon = createIcon("check", 13, THEME.White, itemBtn)
-				checkIcon.AnchorPoint = Vector2.new(1, 0.5)
-				checkIcon.Position = UDim2.new(1, 0, 0.5, 0)
-				checkIcon.Visible = false
+					local lbl = create("TextLabel", {
+						Name = "Label",
+						Size = UDim2.new(1, -20, 1, 0),
+						BackgroundTransparency = 1,
+						FontFace = FONTS.Regular,
+						Text = optName,
+						TextColor3 = THEME.TextSecondary,
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						Parent = itemBtn,
+					})
 
-				optionRows[optName] = { Button = itemBtn, Check = checkIcon, Label = lbl }
+					local checkIcon = createIcon("check", 13, THEME.White, itemBtn)
+					checkIcon.AnchorPoint = Vector2.new(1, 0.5)
+					checkIcon.Position = UDim2.new(1, 0, 0.5, 0)
+					checkIcon.Visible = false
 
-				track(itemBtn.MouseButton1Click:Connect(function()
-					selectOption(optName)
-				end))
+					optionRows[optName] = { Button = itemBtn, Check = checkIcon, Label = lbl }
+
+					track(itemBtn.MouseButton1Click:Connect(function()
+						selectOption(optName)
+					end))
+				end
+
+				if isOpen then
+					listFrame.Size = UDim2.new(1, 0, 0, listHeight)
+				end
+				refreshVisuals()
 			end
 
-			refreshVisuals()
+			rebuildOptionRows()
 
 			track(headerBtn.MouseButton1Click:Connect(function()
 				setOpen(not isOpen)
@@ -2153,10 +2186,33 @@ function Basalt:CreateWindow(config: {
 				SetOpen = setOpen,
 				Select = selectOption,
 				Refresh = refreshVisuals,
+				SetOptions = function(newOptions: { string }, newDefault: any?)
+					table.clear(currentOptions)
+					for _, o in ipairs(newOptions or {}) do
+						table.insert(currentOptions, o)
+					end
+					if not isMulti then
+						if type(newDefault) == "string" then
+							selectedSingle = newDefault
+						else
+							local stillThere = false
+							for _, o in ipairs(currentOptions) do
+								if o == selectedSingle then
+									stillThere = true
+									break
+								end
+							end
+							if not stillThere then
+								selectedSingle = currentOptions[1] or ""
+							end
+						end
+					end
+					rebuildOptionRows()
+				end,
 				Get = function()
 					if isMulti then
 						local out = {}
-						for _, o in ipairs(opts.Options) do
+						for _, o in ipairs(currentOptions) do
 							if selectedMulti[o] then
 								table.insert(out, o)
 							end
@@ -2177,6 +2233,9 @@ function Basalt:CreateWindow(config: {
 					refreshVisuals()
 					if not suppressCallback and opts.Callback then
 						opts.Callback(val)
+					end
+					if not suppressCallback and opts.Flag and notifyConfigChange then
+						notifyConfigChange(opts.Flag)
 					end
 				end,
 			})
@@ -2252,6 +2311,9 @@ function Basalt:CreateWindow(config: {
 				tweenProp(fieldStroke, TWEEN.Fast, { Color = THEME.Border })
 				if opts.Callback then
 					opts.Callback(textBox.Text)
+				end
+				if opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
 				end
 			end))
 
@@ -2674,6 +2736,9 @@ function Basalt:CreateWindow(config: {
 				end
 				if not suppressCallback and opts.Callback then
 					opts.Callback(currentColor)
+				end
+				if not suppressCallback and opts.Flag and notifyConfigChange then
+					notifyConfigChange(opts.Flag)
 				end
 			end
 
@@ -3578,6 +3643,315 @@ function Basalt:CreateWindow(config: {
 		GLOBAL_ENV._BasaltWindows[windowName] = Destroy
 	end
 
+	-- =========================================================================
+	-- Config Manager (File-backed JSON persistence + Autoload / Autosave)
+	-- =========================================================================
+	local fsRead = GLOBAL_ENV and GLOBAL_ENV.readfile
+	local fsWrite = GLOBAL_ENV and GLOBAL_ENV.writefile
+	local fsIsFile = GLOBAL_ENV and GLOBAL_ENV.isfile
+	local fsIsFolder = GLOBAL_ENV and GLOBAL_ENV.isfolder
+	local fsMakeFolder = GLOBAL_ENV and GLOBAL_ENV.makefolder
+	local fsListFiles = GLOBAL_ENV and GLOBAL_ENV.listfiles
+	local fsDelFile = GLOBAL_ENV and GLOBAL_ENV.delfile
+	local fsSupported = type(fsRead) == "function"
+		and type(fsWrite) == "function"
+		and type(fsIsFile) == "function"
+		and type(fsListFiles) == "function"
+
+	local safeFolderName = (windowName:gsub("[^%w_%-]", "_"))
+	if #safeFolderName == 0 then
+		safeFolderName = "Basalt"
+	end
+	local configRoot = "BasaltConfigs"
+	local configDir = configRoot .. "/" .. safeFolderName
+	local metaFilePath = configDir .. "/_meta.json"
+
+	local function ensureConfigDir(): boolean
+		if not fsSupported then
+			return false
+		end
+		if type(fsIsFolder) == "function" and type(fsMakeFolder) == "function" then
+			if not fsIsFolder(configRoot) then
+				pcall(fsMakeFolder, configRoot)
+			end
+			if not fsIsFolder(configDir) then
+				pcall(fsMakeFolder, configDir)
+			end
+		end
+		return true
+	end
+
+	local function sanitizeConfigName(raw: string?): string
+		local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		s = s:gsub("[^%w_%-%s]", ""):gsub("%s+", "_")
+		return s
+	end
+
+	local function configPathFor(name: string): string
+		return configDir .. "/" .. name .. ".json"
+	end
+
+	local configMeta: { Autoload: boolean, Autosave: boolean, ActiveConfig: string } = {
+		Autoload = false,
+		Autosave = false,
+		ActiveConfig = "",
+	}
+	local isLoadingConfig = false
+	local autosaveQueued = false
+
+	local function saveMeta()
+		if not ensureConfigDir() then
+			return
+		end
+		pcall(function()
+			fsWrite(metaFilePath, HttpService:JSONEncode(configMeta))
+		end)
+	end
+
+	local function loadMeta()
+		if not ensureConfigDir() then
+			return
+		end
+		if fsIsFile(metaFilePath) then
+			local ok, raw = pcall(fsRead, metaFilePath)
+			if ok and type(raw) == "string" and #raw > 0 then
+				local decOk, decoded = pcall(function()
+					return HttpService:JSONDecode(raw)
+				end)
+				if decOk and type(decoded) == "table" then
+					configMeta.Autoload = decoded.Autoload == true
+					configMeta.Autosave = decoded.Autosave == true
+					configMeta.ActiveConfig = if type(decoded.ActiveConfig) == "string" then decoded.ActiveConfig else ""
+				end
+			end
+		end
+	end
+
+	local function listConfigs(): { string }
+		local names: { string } = {}
+		if not ensureConfigDir() then
+			return names
+		end
+		local ok, files = pcall(fsListFiles, configDir)
+		if ok and type(files) == "table" then
+			for _, path in ipairs(files) do
+				local norm = tostring(path):gsub("\\", "/")
+				local base = norm:match("([^/]+)$") or norm
+				if base ~= "_meta.json" and base:sub(-5) == ".json" then
+					table.insert(names, base:sub(1, -6))
+				end
+			end
+		end
+		table.sort(names)
+		return names
+	end
+
+	local function serializeValue(v: any): any
+		local t = typeof(v)
+		if t == "boolean" or t == "number" or t == "string" then
+			return v
+		elseif t == "Color3" then
+			return { __type = "Color3", r = v.R, g = v.G, b = v.B }
+		elseif t == "EnumItem" then
+			return { __type = "EnumItem", enumType = tostring(v.EnumType), name = v.Name }
+		elseif t == "table" then
+			local out = {}
+			for k, item in pairs(v) do
+				local sv = serializeValue(item)
+				if sv ~= nil then
+					out[k] = sv
+				end
+			end
+			return out
+		end
+		return nil
+	end
+
+	local function deserializeValue(v: any): any
+		if type(v) == "table" then
+			if v.__type == "Color3" then
+				return Color3.new(tonumber(v.r) or 0, tonumber(v.g) or 0, tonumber(v.b) or 0)
+			elseif v.__type == "EnumItem" then
+				local enumGrp = (Enum :: any)[v.enumType]
+				if enumGrp and v.name then
+					local ok, item = pcall(function()
+						return enumGrp[v.name]
+					end)
+					if ok then
+						return item
+					end
+				end
+				return nil
+			end
+		end
+		return v
+	end
+
+	local function serializeCurrentConfig(): { [string]: any }
+		local payload: { [string]: any } = {
+			_theme = State.SelectedTheme,
+			_toggleKey = serializeValue(State.ToggleKey),
+			flags = {},
+		}
+		for flagName, handle in pairs(Flags) do
+			if type(handle) == "table" and type(handle.Get) == "function" and type(handle.Set) == "function" then
+				local ok, val = pcall(handle.Get)
+				if ok then
+					local sv = serializeValue(val)
+					if sv ~= nil then
+						payload.flags[flagName] = sv
+					end
+				end
+			end
+		end
+		return payload
+	end
+
+	local function saveConfigByName(rawName: string, allowOverwrite: boolean, silent: boolean?): (boolean, string)
+		if not ensureConfigDir() then
+			if not silent then
+				Notify("Configs Unavailable", "Your executor does not support file APIs.", "alert-triangle", 2.6)
+			end
+			return false, "no_fs"
+		end
+		local name = sanitizeConfigName(rawName)
+		if #name == 0 then
+			if not silent then
+				Notify("Invalid Name", "Enter a valid config name first.", "alert-triangle", 2.2)
+			end
+			return false, "invalid_name"
+		end
+		local path = configPathFor(name)
+		if not allowOverwrite and fsIsFile(path) then
+			if not silent then
+				Notify("Config Exists", '"' .. name .. '" already exists. Use Overwrite instead.', "info", 2.4)
+			end
+			return false, "exists"
+		end
+		local ok, err = pcall(function()
+			fsWrite(path, HttpService:JSONEncode(serializeCurrentConfig()))
+		end)
+		if not ok then
+			if not silent then
+				Notify("Save Failed", tostring(err), "alert-triangle", 2.8)
+			end
+			return false, tostring(err)
+		end
+		configMeta.ActiveConfig = name
+		saveMeta()
+		if not silent then
+			Notify(if allowOverwrite then "Config Overwritten" else "Config Saved", '"' .. name .. '" saved.', "check", 2.0)
+		end
+		return true, name
+	end
+
+	local function loadConfigByName(rawName: string, silent: boolean?): (boolean, string)
+		if not ensureConfigDir() then
+			return false, "no_fs"
+		end
+		local name = sanitizeConfigName(rawName)
+		if #name == 0 then
+			return false, "invalid_name"
+		end
+		local path = configPathFor(name)
+		if not fsIsFile(path) then
+			if not silent then
+				Notify("Config Missing", '"' .. name .. '" was not found.', "alert-triangle", 2.2)
+			end
+			return false, "not_found"
+		end
+		local ok, raw = pcall(fsRead, path)
+		if not ok or type(raw) ~= "string" then
+			return false, "read_failed"
+		end
+		local decOk, data = pcall(function()
+			return HttpService:JSONDecode(raw)
+		end)
+		if not decOk or type(data) ~= "table" then
+			return false, "decode_failed"
+		end
+
+		isLoadingConfig = true
+		if type(data._theme) == "string" and THEMES[data._theme] then
+			SetTheme(data._theme, true)
+		end
+		if data._toggleKey ~= nil then
+			local tk = deserializeValue(data._toggleKey)
+			if typeof(tk) == "EnumItem" and tk.EnumType == Enum.KeyCode then
+				State.ToggleKey = tk
+			end
+		end
+		if type(data.flags) == "table" then
+			for flagName, savedVal in pairs(data.flags) do
+				local handle = Flags[flagName]
+				if type(handle) == "table" and type(handle.Set) == "function" then
+					local decodedVal = deserializeValue(savedVal)
+					if decodedVal ~= nil then
+						pcall(handle.Set, decodedVal)
+					end
+				end
+			end
+		end
+		isLoadingConfig = false
+
+		configMeta.ActiveConfig = name
+		saveMeta()
+		if not silent then
+			Notify("Config Loaded", 'Loaded "' .. name .. '".', "check", 2.0)
+		end
+		return true, name
+	end
+
+	local function deleteConfigByName(rawName: string, silent: boolean?): (boolean, string)
+		if not ensureConfigDir() or type(fsDelFile) ~= "function" then
+			if not silent then
+				Notify("Delete Unavailable", "Your executor does not support delfile.", "alert-triangle", 2.4)
+			end
+			return false, "no_delfile"
+		end
+		local name = sanitizeConfigName(rawName)
+		if #name == 0 then
+			return false, "invalid_name"
+		end
+		local path = configPathFor(name)
+		if not fsIsFile(path) then
+			return false, "not_found"
+		end
+		local ok, err = pcall(fsDelFile, path)
+		if not ok then
+			return false, tostring(err)
+		end
+		if configMeta.ActiveConfig == name then
+			configMeta.ActiveConfig = ""
+			saveMeta()
+		end
+		if not silent then
+			Notify("Config Deleted", 'Deleted "' .. name .. '".', "trash-2", 2.0)
+		end
+		return true, name
+	end
+
+	notifyConfigChange = function(_flagName: string?)
+		if isLoadingConfig or State.Destroyed or not configMeta.Autosave then
+			return
+		end
+		if #configMeta.ActiveConfig == 0 then
+			return
+		end
+		if autosaveQueued then
+			return
+		end
+		autosaveQueued = true
+		task.delay(0.25, function()
+			autosaveQueued = false
+			if not State.Destroyed and configMeta.Autosave and #configMeta.ActiveConfig > 0 then
+				saveConfigByName(configMeta.ActiveConfig, true, true)
+			end
+		end)
+	end
+
+	loadMeta()
+
 	if includeSettings then
 		local SettingsTab = createRawTab("Settings", "settings", 9999)
 		local page = SettingsTab.Content
@@ -3701,6 +4075,291 @@ function Basalt:CreateWindow(config: {
 		end
 
 		SetTheme(State.SelectedTheme, true)
+
+		-- Configs section in Settings tab
+		local configsCard = createSectionCard(page, "Configs", "folder", 3)
+		local configsSection = buildSectionAPI(configsCard, "Settings")
+
+		local configNameInput = configsSection:CreateInput({
+			Name = "Config Name",
+			Placeholder = "Enter config name...",
+		})
+
+		local function getDropdownConfigList(): { string }
+			local list = listConfigs()
+			if #list == 0 then
+				return { "None" }
+			end
+			return list
+		end
+
+		local initialList = getDropdownConfigList()
+		local initialSel = if #configMeta.ActiveConfig > 0 then configMeta.ActiveConfig else initialList[1]
+		local configDropdown = configsSection:CreateDropdown({
+			Name = "Saved Configs",
+			Options = initialList,
+			Default = initialSel,
+			Callback = function(selected: string)
+				if selected and selected ~= "None" then
+					configMeta.ActiveConfig = selected
+					saveMeta()
+				end
+			end,
+		})
+
+		local function refreshConfigDropdown(preferredName: string?)
+			local list = getDropdownConfigList()
+			local target = preferredName or configMeta.ActiveConfig
+			local found = false
+			for _, n in ipairs(list) do
+				if n == target then
+					found = true
+					break
+				end
+			end
+			configDropdown.SetOptions(list, if found then target else list[1])
+		end
+
+		configsSection:CreateButton({
+			Name = "Save",
+			Description = "Creates a new config using the name above",
+			Icon = "save",
+			Callback = function()
+				local rawName = configNameInput.Get()
+				local ok, savedName = saveConfigByName(rawName, false)
+				if ok then
+					refreshConfigDropdown(savedName)
+				end
+			end,
+		})
+
+		configsSection:CreateButton({
+			Name = "Load",
+			Description = "Loads the selected config from the dropdown",
+			Icon = "download",
+			Callback = function()
+				local chosen = configDropdown.Get()
+				if not chosen or chosen == "None" then
+					Notify("No Config Selected", "Select a saved config first.", "info", 2.0)
+					return
+				end
+				loadConfigByName(chosen)
+			end,
+		})
+
+		configsSection:CreateButton({
+			Name = "Overwrite",
+			Description = "Overwrites the currently selected saved config",
+			Icon = "refresh-cw",
+			Callback = function()
+				local chosen = configDropdown.Get()
+				if not chosen or chosen == "None" then
+					Notify("No Config Selected", "Select a saved config to overwrite.", "info", 2.0)
+					return
+				end
+				local ok, savedName = saveConfigByName(chosen, true)
+				if ok then
+					refreshConfigDropdown(savedName)
+				end
+			end,
+		})
+
+		configsSection:CreateDivider()
+
+		configsSection:CreateToggle({
+			Name = "Autoload",
+			Description = "Autoloads the config on script execute",
+			Default = configMeta.Autoload,
+			Callback = function(enabled: boolean)
+				configMeta.Autoload = enabled
+				local chosen = configDropdown.Get()
+				if enabled and chosen and chosen ~= "None" then
+					configMeta.ActiveConfig = chosen
+				end
+				saveMeta()
+			end,
+		})
+
+		configsSection:CreateToggle({
+			Name = "Autosave",
+			Description = "Saves the config everytime a change is made",
+			Default = configMeta.Autosave,
+			Callback = function(enabled: boolean)
+				configMeta.Autosave = enabled
+				local chosen = configDropdown.Get()
+				if enabled and chosen and chosen ~= "None" then
+					configMeta.ActiveConfig = chosen
+				end
+				saveMeta()
+			end,
+		})
+
+		configsSection:CreateDivider()
+
+		-- Confirmation dialog for deleting a config
+		local deleteModalOverlay = create("Frame", {
+			Name = "DeleteConfigModal",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.45,
+			Visible = false,
+			Active = true,
+			ZIndex = 200,
+			Parent = ScreenGui,
+		})
+
+		local deleteDialog = create("Frame", {
+			Name = "Dialog",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(312, 138),
+			BackgroundColor3 = THEME.Card,
+			ClipsDescendants = true,
+			ZIndex = 201,
+			Parent = deleteModalOverlay,
+		})
+		addCorner(deleteDialog, RADIUS.Window)
+		addStroke(deleteDialog, THEME.BorderHover, 1)
+		addPadding(deleteDialog, 14, 16, 14, 16)
+
+		create("TextLabel", {
+			Name = "Header",
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, 0, 0, 20),
+			BackgroundTransparency = 1,
+			FontFace = FONTS.Bold,
+			Text = "Delete Config?",
+			TextColor3 = THEME.TextPrimary,
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 202,
+			Parent = deleteDialog,
+		})
+
+		create("TextLabel", {
+			Name = "Body",
+			Position = UDim2.fromOffset(0, 26),
+			Size = UDim2.new(1, 0, 0, 38),
+			BackgroundTransparency = 1,
+			FontFace = FONTS.Regular,
+			RichText = true,
+			Text = "This will permanently delete this config. <b>This cannot be undone!</b>",
+			TextColor3 = THEME.TextSecondary,
+			TextSize = 12,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 202,
+			Parent = deleteDialog,
+		})
+
+		local modalBtnRow = create("Frame", {
+			Name = "Actions",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.new(1, 0, 0, 32),
+			BackgroundTransparency = 1,
+			ZIndex = 202,
+			Parent = deleteDialog,
+		})
+
+		local cancelBtn = create("TextButton", {
+			Name = "Cancel",
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(0.5, -4, 1, 0),
+			BackgroundColor3 = THEME.Tile,
+			FontFace = FONTS.Medium,
+			Text = "Cancel",
+			TextColor3 = THEME.TextPrimary,
+			TextSize = 12,
+			AutoButtonColor = false,
+			ZIndex = 203,
+			Parent = modalBtnRow,
+		})
+		addCorner(cancelBtn, RADIUS.Control)
+		local cancelStroke = addStroke(cancelBtn, THEME.Border, 1)
+		bindHoverSurface(cancelBtn, cancelBtn, cancelStroke, THEME.Tile, THEME.Hover)
+
+		local confirmDeleteBtn = create("TextButton", {
+			Name = "Delete",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0.5, -4, 1, 0),
+			BackgroundColor3 = Color3.fromRGB(185, 28, 28),
+			FontFace = FONTS.SemiBold,
+			Text = "Delete",
+			TextColor3 = Color3.fromRGB(255, 255, 255),
+			TextSize = 12,
+			AutoButtonColor = false,
+			ZIndex = 203,
+			Parent = modalBtnRow,
+		})
+		addCorner(confirmDeleteBtn, RADIUS.Control)
+		addStroke(confirmDeleteBtn, Color3.fromRGB(239, 68, 68), 1)
+
+		local pendingDeleteName = ""
+		track(cancelBtn.MouseButton1Click:Connect(function()
+			pendingDeleteName = ""
+			deleteModalOverlay.Visible = false
+		end))
+
+		track(confirmDeleteBtn.MouseButton1Click:Connect(function()
+			local target = pendingDeleteName
+			pendingDeleteName = ""
+			deleteModalOverlay.Visible = false
+			if #target > 0 then
+				local ok = deleteConfigByName(target)
+				if ok then
+					refreshConfigDropdown()
+				end
+			end
+		end))
+
+		local deleteBtnHandle = configsSection:CreateButton({
+			Name = "Delete Config",
+			Icon = "trash-2",
+			Callback = function()
+				local chosen = configDropdown.Get()
+				if not chosen or chosen == "None" then
+					Notify("No Config Selected", "Select a saved config to delete.", "info", 2.0)
+					return
+				end
+				pendingDeleteName = chosen
+				deleteModalOverlay.Visible = true
+			end,
+		})
+
+		-- Style Delete Config text and icon in red (and exclude from monochrome theme reskin)
+		if deleteBtnHandle and deleteBtnHandle.Root then
+			local redDanger = Color3.fromRGB(239, 68, 68)
+			local lockedInsts: { [Instance]: boolean } = {}
+			local dTitle = deleteBtnHandle.Root:FindFirstChild("Title")
+			if dTitle and dTitle:IsA("TextLabel") then
+				dTitle.TextColor3 = redDanger
+				lockedInsts[dTitle] = true
+			end
+			for _, ch in ipairs(deleteBtnHandle.Root:GetChildren()) do
+				if ch:IsA("ImageLabel") then
+					ch.ImageColor3 = redDanger
+					lockedInsts[ch] = true
+				end
+			end
+			for i = #ThemeBindings, 1, -1 do
+				if lockedInsts[ThemeBindings[i].Inst] then
+					table.remove(ThemeBindings, i)
+				end
+			end
+		end
+	end
+
+	-- Deferred Autoload: runs after the caller finishes creating tabs and controls
+	if configMeta.Autoload and #configMeta.ActiveConfig > 0 then
+		task.defer(function()
+			task.wait(0.05)
+			if not State.Destroyed and configMeta.Autoload and #configMeta.ActiveConfig > 0 then
+				loadConfigByName(configMeta.ActiveConfig, true)
+			end
+		end)
 	end
 
 	track(UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
@@ -3858,6 +4517,22 @@ function Basalt:CreateWindow(config: {
 
 	function Window:Destroy()
 		Destroy()
+	end
+
+	function Window:SaveConfig(name: string, overwrite: boolean?)
+		return saveConfigByName(name, overwrite == true)
+	end
+
+	function Window:LoadConfig(name: string)
+		return loadConfigByName(name)
+	end
+
+	function Window:DeleteConfig(name: string)
+		return deleteConfigByName(name)
+	end
+
+	function Window:ListConfigs(): { string }
+		return listConfigs()
 	end
 
 	return Window

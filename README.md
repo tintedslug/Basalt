@@ -9,7 +9,7 @@ Basalt is a single-file, zero-gradient monochrome UI library for Roblox Luau fea
 ## Features
 
 - **Zero-Gradient Monochrome Design:** Clean 8px spatial grid, 1px hairline borders, symmetric 10px rounded corners, and 4 built-in live-reskinning themes (`Obsidian Black`, `Slate Gray`, `Graphite`, `Ash`).
-- **Built-in `Home` & `Settings` Tabs:** Live server stats (`Players`, `Maximum Players`, `Latency`, `Server Region`, `Runtime`), executor badge, live `Friends` status, rebindable UI toggle keybind, theme switcher, and clean `Unload / Close UI` teardown.
+- **Built-in `Home` & `Settings` Tabs:** Live server stats (`Players`, `Maximum Players`, `Latency`, `Server Region`, `Runtime`), executor badge, live `Friends` status, rebindable UI toggle keybind, theme switcher, file-backed **Configs** manager (`Save`, `Load`, `Overwrite`, `Autoload`, `Autosave`, and confirmed `Delete Config`), and clean `Unload / Close UI` teardown.
 - **User-Defined Tabs & Sections:** Add any number of 1-column or 2-column tabs with Toggles, Particle Sliders (drag + double-click inline entry), Number Inputs (direct numeric pill entry), Keybind Pickers, Single/Multi Dropdowns, Text Inputs, Buttons, Flat Color Pickers, Labels, Paragraphs, and Dividers.
 - **Smooth Motion:** Symmetric shrink-to-vanish close and appear-then-enlarge reopen, collapsible sidebar rail, and toast notifications.
 
@@ -100,7 +100,11 @@ See [`demo.luau`](./demo.luau) for a complete showcase of every control.
 - `Window:SetSidebarExpanded(expanded)` — Expands or collapses the left rail.
 - `Window:Notify({ Title, Content, Icon?, Duration? })` — Shows a bottom-right toast.
 - `Window:Destroy()` — Disconnects all connections and destroys the `ScreenGui`.
-- `Window.Flags` — Lookup table of control handles registered with `Flag = "..."` (each exposes `.Get()` and `.Set(value)`).
+- `Window:SaveConfig(name, overwrite?)` — Saves all flagged controls, theme, and toggle key to `BasaltConfigs/<WindowName>/<name>.json`.
+- `Window:LoadConfig(name)` — Loads a saved config by name and applies all restored flag values.
+- `Window:DeleteConfig(name)` — Permanently deletes a saved config file.
+- `Window:ListConfigs()` — Returns a sorted array of saved config names.
+- `Window.Flags` — Lookup table of control handles registered with `Flag = "..."` (each exposes `.Get()` and `.Set(value)`; dropdowns also expose `.SetOptions(options, default?)`).
 
 ### `Tab` & `Section` Methods
 - `Tab:CreateSection({ Name, Icon?, Column? })` — Adds a section card (auto-alternates columns if `Column` is omitted).
